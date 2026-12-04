@@ -90,7 +90,7 @@ body.big button{font-size:20px!important;min-height:58px!important;padding:14px 
 </style></head><body>
 <button id="panic" onclick="panic()" title="Panic (Esc)">🏠</button><div id="hoa"><h2 onclick="hoaTap()">Maple Ridge HOA: Meeting Minutes</h2><p><i>Regular monthly meeting, Community Room, 7:00 PM</i></p><p>1. Call to order at 7:04 PM. Quorum confirmed (5 of 7 board members present).</p><p>2. Minutes of the previous meeting approved as amended (typo in item 4b).</p><p>3. Treasurer's report: reserve fund balance unchanged. Landscaping invoice for October under review.</p><p>4. Old business: the mailbox cluster repaint is tabled until spring. The pool cover quote is still pending.</p><p>5. New business: residents are reminded that trash bins must be stored out of street view. Discussion of holiday light guidelines was deferred to a committee.</p><p>6. Open forum: one comment regarding speed bumps on Birchwood Ln.</p><p>7. Adjourned at 8:12 PM. Next meeting: second Tuesday of the month.</p></div>
 <div id="toast"></div>
-<header class="hdr"><h1>👑 Surprise Me Princess</h1><div class="top"><button id="dm" onclick="togDark()">☀️ Light mode</button><button id="dg" onclick="togDisg()">🕵️ Disguise: off</button><a id="dsPeachNav" href="ds-peach/">🎮 DS Peach</a></div></header>
+<header class="hdr"><h1>👑 Surprise Me Princess</h1><div class="top"><button id="dm" onclick="togDark()">☀️ Light mode</button><button id="dg" onclick="togDisg()">🕵️ Disguise: off</button><a id="dsPeachNav" href="ds-peach/">🎮 DS Peach</a><a id="itpNav" href="image-to-princess.html">📷 Photo → Prompt</a></div></header>
 <div id="qcb"><button class=copy onclick="qcPrompt()">📋 Prompt</button><button class=cbtn onclick="cpTopNeg()">🚫 Negative</button><button class=copy onclick="qcBoth()">📋 Both</button><button class=cbtn onclick="panic()" aria-label="Switch to cover screen">🏠 Cover</button></div>
 <section class="card gen" id="genc"><div class="ghead">🎲 Make a princess</div>
 <div class="mode">Mode:
@@ -1325,7 +1325,8 @@ function drawDaily(){const d=new Date(),ds=ymd(d),c=dailyC(ds);RES.d=c;const [p]
 let LIGHT=lsg('sp_light',false),DISG=lsg('sp_disg',false),taps=0;
 function applyDisp(){pwaInit();const b=document.body.classList;if(!SKINS[SKIN])SKIN='dark';LIGHT=SKIN==='light'||SKIN==='pink';b[LIGHT?'add':'remove']('light');b[SKIN==='amoled'?'add':'remove']('amoled');b[SKIN==='pink'?'add':'remove']('pinkui');
  document.getElementById('dm').textContent=LIGHT?'🌙 Dark mode':'☀️ Light mode';const sk=document.getElementById('skin');if(sk)sk.value=SKIN;const ds=document.getElementById('dsc');if(ds)ds.value=DSC;renderDsc();
- document.getElementById('dg').textContent=DISG?'🕵️ Disguise: ON':'🕵️ Disguise: off';document.title=DISG?dTitle():'Surprise Princess'}
+ document.getElementById('dg').textContent=DISG?'🕵️ Disguise: ON':'🕵️ Disguise: off';document.title=DISG?dTitle():'Surprise Princess';fixItpNav()}
+function fixItpNav(){const a=document.getElementById('itpNav');if(!a)return;const hoa=/maple-ridge-hoa|hoa-site|minutes\.html/.test(location.href);a.href=hoa?'color-samples.html':'image-to-princess.html';if(hoa)a.textContent='🎨 Color samples'}
 function togDark(){SKIN=LIGHT?'dark':'light';lss('sp_skin',SKIN);lss('sp_light',SKIN==='light');applyDisp()}
 function togDisg(){DISG=!DISG;lss('sp_disg',DISG);applyDisp();if(DISG)toast('Disguise on: opens as HOA minutes. Tap its title 3× to open.')}
 function panic(){document.getElementById('hoa').style.display='block';document.title=dTitle();window.scrollTo(0,0)}

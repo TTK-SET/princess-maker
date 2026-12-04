@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d1726">
+<title>Image to Princess Prompt</title>
+<style>
+:root{--bg:#1d1726;--card:#2a2236;--ink:#f3eefa;--muted:#cbb8e8;--accent:#b48ae6;--line:#fff4;--field:#3a3049;--warn:#ffd27a;--ok:#c8f7d4}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{padding:16px 16px 40px;max-width:780px;margin:0 auto;-webkit-text-size-adjust:100%}
+h1{font-size:22px;margin:8px 0 4px}
+.sub,.muted{color:var(--muted);font-size:14px;line-height:1.45}
+.back{margin:0 0 8px}
+.back a{color:var(--accent);text-decoration:none;font-weight:700}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+#drop{border:2px dashed var(--accent);border-radius:12px;padding:22px;text-align:center;cursor:pointer;font-weight:700}
+#drop.has{padding:10px;font-weight:600;font-size:14px}
+.modes{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
+.modes button,.sl,button{background:var(--field);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;min-height:44px;cursor:pointer;font-family:inherit}
+.modes button.on,.sl.on{background:var(--accent);color:var(--bg)}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 8px}
+#msg{color:var(--warn);font-size:14px;min-height:1.2em;margin:8px 0}
+#stage{position:relative;display:none;margin:8px auto 0;width:100%;max-width:100%;touch-action:none;-webkit-user-select:none;user-select:none}
+#cv{display:block;width:100%;height:auto;border-radius:8px;cursor:crosshair;background:#0004;max-height:70vh;object-fit:contain}
+#marks{position:absolute;inset:0;pointer-events:none}
+.mark{position:absolute;width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #0008,0 2px 8px #0008;transform:translate(-50%,-50%);left:0;top:0}
+.mark b{position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:#000c;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px;white-space:nowrap;font-weight:700}
+#loupe{display:none;position:absolute;width:116px;pointer-events:none;z-index:5;filter:drop-shadow(0 4px 12px #0008)}
+#loupe .z{width:116px;height:116px;border-radius:50%;border:4px solid #fff;overflow:hidden;background:#222}
+#loupe canvas{width:100%;height:100%;display:block}
+#loupe .cap{margin-top:4px;background:#000c;color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;text-align:center;display:flex;align-items:center;gap:6px;justify-content:center}
+#loupe .cap i{width:16px;height:16px;border-radius:4px;border:1px solid #fff8;display:inline-block}
+.slots{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.swatchrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sw{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:#0004;border-radius:999px;padding:4px 10px 4px 4px}
+.sw i{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:inline-block}
+label{display:block;margin:8px 0 2px;font-size:13px;color:var(--muted)}
+select,input[type=text],textarea{width:100%;padding:10px;border-radius:8px;border:none;background:var(--field);color:#fff;font-size:16px;font-family:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+.lock{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;font-size:14px}
+.lock input{width:22px;height:22px;accent-color:var(--accent)}
+textarea#out,textarea#neg{min-height:140px;background:#120e18;color:#eaffea}
+textarea#neg{min-height:80px}
+.actions button{background:var(--accent);color:var(--bg);margin:6px 6px 0 0}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.found{margin-top:6px}
+#slotHelp b{color:#fff}
+</style>
+</head>
+<body>
+<p class="back" id="backWrap" hidden><a id="backLink" href="minutes.html">🏠 Back</a></p>
+<h1 id="h1">👑 Image to Princess Prompt</h1>
+<p class="sub" id="sub">Drop in a photo of a person or an object (a vase, a cake, a car…). It guesses princess colors from what it sees. Hats and caps do not become hair — visible hair does, even when a cap is bigger. Then you can tap the picture to fix any color.</p>
+
+<div class="card">
+  <div id="drop">Tap to pick an image, or drop one here<input type="file" id="file" accept="image/*" hidden></div>
+  <div class="modes" role="tablist" aria-label="Image kind">
+    <button type="button" class="on" data-mode="auto" id="mAuto">Auto</button>
+    <button type="button" data-mode="character" id="mChar">Character</button>
+    <button type="button" data-mode="object" id="mObj">Object</button>
+  </div>
+  <p class="hint" id="modeHint">Auto picks Character if it sees skin or a face, otherwise Object (vase, cake, car…).</p>
+  <p class="hint" id="slotHelp"><b>Pick a part below, then tap the picture.</b> You do not have to be exact — it averages a small patch under your finger. A magnifier follows your tap so you can see the color before you lift.</p>
+  <div class="slots" id="slots">
+    <button type="button" class="sl on" data-s="hair">Hair</button>
+    <button type="button" class="sl" data-s="eyes">Eyes</button>
+    <button type="button" class="sl" data-s="dress">Dress</button>
+    <button type="button" class="sl" data-s="trim">Trim</button>
+    <button type="button" class="sl" data-s="gem">Gems</button>
+  </div>
+  <p id="msg">Load a picture to start. Then choose Hair, Eyes, Dress, Trim or Gems and tap the color on the picture.</p>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="marks"></div>
+    <div id="loupe"><div class="z"><canvas id="loupeCv" width="116" height="116"></canvas></div><div class="cap"><i id="loupeSw"></i><span id="loupeTx">—</span></div></div>
+  </div>
+  <div class="found" id="sw"></div>
+</div>
+
+<div class="card">
+  <label class="lock"><input type="checkbox" id="lockHair"> Lock hair color (re-analyzing the picture will not change it)</label>
+  <label>Theme name (optional, just for you — never added to the prompt)</label>
+  <input type="text" id="name" placeholder="e.g. porcelain vase princess" autocomplete="off">
+  <div class="row">
+    <div><label>Hair color</label><select id="hair"></select></div>
+    <div><label>Hair style</label>
+      <select id="style">
+        <option value="straight hair with bangs" selected>Straight with bangs</option>
+        <option value="ponytail with bangs">Ponytail with bangs</option>
+        <option value="ponytail">Ponytail (no bangs)</option>
+        <option value="twintails with bangs">Twintails with bangs</option>
+      </select>
+    </div>
+    <div><label>Eye color</label><select id="eyes"></select></div>
+    <div><label>Second hair color (gradient, optional)</label><select id="hair2"></select></div>
+    <div><label>Dress color</label><select id="dress"></select></div>
+    <div><label>Trim color</label><select id="trim"></select></div>
+    <div><label>Gem color</label><select id="gem"></select></div>
+    <div><label>Tiara</label><select id="tiara"><option>gold</option><option>silver</option></select></div>
+  </div>
+  <label class="lock"><input type="checkbox" id="twotone"> Two-tone dress (bodice + skirt)</label>
+  <div class="row" id="skirtRow" style="display:none">
+    <div><label>Skirt color</label><select id="skirt"></select></div>
+  </div>
+  <label>Pattern / accessory suggestion</label>
+  <input type="text" id="sugg" placeholder="e.g. blue floral pattern, porcelain brooch" autocomplete="off">
+  <label>Pendant (optional item: star, flower, heart…)</label>
+  <input type="text" id="pend" value="heart" autocomplete="off">
+  <label>Extras (optional)</label>
+  <input type="text" id="extra" placeholder="optional tags" autocomplete="off">
+  <label>Scene / props (optional)</label>
+  <input type="text" id="scene" placeholder="castle hall" autocomplete="off">
+</div>
+
+<div class="card">
+  <b>Prompt</b>
+  <textarea id="out" readonly></textarea>
+  <div class="actions"><button type="button" onclick="cp('out')">Copy prompt</button></div>
+  <p style="margin:14px 0 4px"><b>Negative</b></p>
+  <textarea id="neg" readonly></textarea>
+  <div class="actions"><button type="button" onclick="cp('neg')">Copy negative</button></div>
+  <p class="note">White stays on the gloves only. Hats do not become hair. No franchise names, no quality tags, and nothing about legs goes in either box.</p>
+</div>
+
+<script>
+window.__ITP_SITE = window.__ITP_SITE || {id:'pm'};
+(function(){
+const SITE=window.__ITP_SITE||{id:'pm'};
+if(SITE.id==='hoa'){
+  document.title=SITE.title||'Community Color Samples';
+  const h1=document.getElementById('h1');if(h1)h1.textContent='🎨 Community Color Samples';
+  const bw=document.getElementById('backWrap'),bl=document.getElementById('backLink');
+  if(bw)bw.hidden=false;if(bl)bl.href=SITE.back||'minutes.html';
+}
+
+const C={
+  blonde:[240,215,120],brown:[120,75,40],'dark brown':[70,42,24],'light brown':[166,124,82],
+  black:[25,25,30],silver:[190,195,205],gray:[128,128,128],'light gray':[190,190,190],cream:[240,224,196],
+  pink:[240,130,180],'light pink':[250,195,215],red:[210,35,40],'dark red':[120,20,25],
+  orange:[240,130,30],'light orange':[250,190,130],yellow:[250,225,40],gold:[212,175,55],
+  green:[50,160,60],'light green':[160,225,140],'dark green':[20,80,40],teal:[0,140,140],
+  blue:[40,80,210],'light blue':[140,200,245],'dark blue':[30,40,110],navy:[25,30,70],
+  purple:[130,60,180],'dark purple':[75,35,110],lavender:[190,160,230],
+  white:[245,245,245],tan:[220,180,130],peach:[255,203,164]
+};
+const NAMES=Object.keys(C);
+const ALIAS={}; // kept for mapping hooks; names are used as-is
+const NAT={black:1.15,'dark brown':1.2,brown:1.25,'light brown':1.15,blonde:1.1,red:0.82,'dark red':0.7,gray:0.9,silver:0.85};
+const SKIN=new Set(['tan','peach']);
+const PALE=new Set(['white','cream','light gray']);
+const HAIR=['blonde','brown','dark brown','light brown','black','silver','gray','pink','light pink','red','dark red','orange','light orange','yellow','green','light green','blue','light blue','purple','lavender'];
+const EYES=['brown','blue','green','pink','red','purple','gold','teal','gray','black','light blue','lavender'];
+const DRESS=NAMES.filter(n=>n!=='white'&&n!=='peach'&&n!=='tan'&&n!=='blonde');
+const ALL=NAMES.slice();
+const COMP={
+  red:['brown','black','blonde'],'dark red':['black','brown'],orange:['brown','black','dark brown'],
+  yellow:['brown','dark brown','black'],gold:['brown','black'],pink:['brown','black','blonde'],
+  'light pink':['brown','blonde','black'],green:['brown','black','red'],'light green':['brown','black'],
+  'dark green':['black','brown','blonde'],teal:['brown','black'],blue:['brown','black','blonde'],
+  'light blue':['brown','blonde','black'],'dark blue':['brown','black','blonde'],navy:['brown','black','blonde'],
+  purple:['brown','black','blonde'],'dark purple':['black','brown'],lavender:['brown','black','blonde'],
+  cream:['brown','black'],gray:['black','brown'],'light gray':['black','brown'],silver:['black','brown'],
+  'dark brown':['black','blonde'],brown:['black','blonde']
+};
+const $=id=>document.getElementById(id);
+const slotLabel={hair:'Hair',eyes:'Eyes',dress:'Dress',trim:'Trim',gem:'Gems'};
+
+function fill(id,list,blank){$(id).innerHTML=(blank?'<option value="">none</option>':'')+list.map(c=>`<option value="${c}">${c}</option>`).join('')}
+fill('hair',HAIR);fill('hair2',HAIR,1);fill('eyes',EYES);fill('dress',DRESS);fill('trim',DRESS);fill('gem',DRESS);fill('skirt',DRESS);
+$('hair').value='brown';$('eyes').value='brown';$('dress').value='blue';$('trim').value='gold';$('gem').value='blue';$('skirt').value='navy';$('tiara').value='gold';
+
+function hex(n){const c=C[n]||[128,128,128];return `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`}
+function dist(a,b){const dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2];return Math.sqrt(2*dr*dr+4*dg*dg+3*db*db)}
+function fam(n){n=String(n||'');
+  if(/blue|navy|teal/.test(n))return 'blue';
+  if(/purple|lavender/.test(n))return 'purple';
+  if(/green/.test(n))return 'green';
+  if(/red/.test(n))return 'red';
+  if(/orange|peach|tan/.test(n))return 'orange';
+  if(/yellow|gold|blonde/.test(n))return 'yellow';
+  if(/pink/.test(n))return 'pink';
+  if(/brown/.test(n))return 'brown';
+  if(n==='black')return 'black';
+  if(/gray|silver/.test(n))return 'gray';
+  if(/cream|white/.test(n))return 'pale';
+  return n}
+
+function near(rgb,list){
+  const L=list&&list.length?list:NAMES;
+  const r=rgb[0],g=rgb[1],b=rgb[2];
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), sat=mx-mn, luma=0.3*r+0.59*g+0.11*b;
+  const NEU=['black','gray','light gray','silver','white','cream'];
+  if(sat<24){
+    const pool=L.filter(n=>NEU.includes(n));
+    const P=pool.length?pool:L;
+    let best=P[0],bd=1e12;
+    for(const n of P){
+      const c=C[n];if(!c)continue;
+      let e=dist([r,g,b],c);
+      if(n==='cream'&&!(r>g+2&&r>b+6))e+=80;
+      if(n==='silver'&&(luma<140||luma>230))e+=30;
+      if(e<bd){bd=e;best=n}
+    }
+    if(best==='white'&&!L.includes('white'))best=L.includes('cream')?'cream':(L.includes('light gray')?'light gray':best);
+    return best;
+  }
+  let best=L[0],bd=1e12;
+  for(const n of L){
+    const c=C[n];if(!c)continue;
+    const cs=Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2]);
+    let e=dist([r,g,b],c);
+    // low-sat pixels should not snap to a vivid name
+    if(cs>50&&sat<40)e+= (40-sat)*3;
+    if((n==='peach'||n==='tan')&&sat>80)e*=1.12;
+    if(e<bd){bd=e;best=n}
+  }
+  if(best==='white'&&!L.includes('white'))best=L.includes('cream')?'cream':(L.includes('light gray')?'light gray':best);
+  return best;
+}
+
+const S={mode:'auto',used:'character',lockHair:false,slot:'hair',marks:{},top:[],headwear:[],img:null,press:false,ptr:false};
+const cv=$('cv'),cx=cv.getContext('2d',{willReadFrequently:true});
+const lcv=$('loupeCv'),lcx=lcv.getContext('2d');
+
+function setMsg(t){$('msg').textContent=t}
+
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{
+  S.mode=b.dataset.mode;
+  document.querySelectorAll('.modes button').forEach(x=>x.classList.toggle('on',x===b));
+  $('modeHint').textContent=S.mode==='object'
+    ?'Object mode: the main color becomes the dress, hair is chosen to complement it, and a pattern or accessory is suggested.'
+    :S.mode==='character'
+    ?'Character mode: visible natural hair (brown, black, blonde, red…) wins over a bigger hat or outfit color.'
+    :'Auto picks Character if it sees skin or a face, otherwise Object (vase, cake, car…).';
+  if(S.img)analyze(S.img);
+});
+document.querySelectorAll('.sl').forEach(b=>b.onclick=()=>{
+  S.slot=b.dataset.s;
+  document.querySelectorAll('.sl').forEach(x=>x.classList.toggle('on',x===b));
+  setMsg((slotLabel[S.slot]||S.slot)+' selected — tap that color on the picture. A small area is averaged, so you do not have to hit one exact pixel.');
+});
+$('lockHair').onchange=()=>{S.lockHair=$('lockHair').checked};
+$('twotone').onchange=()=>{$('skirtRow').style.display=$('twotone').checked?'grid':'none';build()};
+$('drop').onclick=()=>$('file').click();
+['dragenter','dragover'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').style.background='#b48ae622'}));
+['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').style.background=''}));
+$('drop').addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)loadFile(f)});
+$('file').onchange=e=>{const f=e.target.files[0];if(f)loadFile(f)};
+
+function loadFile(f){
+  const im=new Image();
+  im.onload=()=>{S.img=im;$('drop').classList.add('has');$('drop').firstChild && ($('drop').childNodes[0].nodeValue='Tap to pick a different image');analyze(im);setMsg('Guessed colors below. Pick a part and tap the picture to fix one — you do not have to be exact.')};
+  im.onerror=()=>setMsg('Could not read that image. Try another photo.');
+  im.src=URL.createObjectURL(f);
+}
+
+function evXY(e){
+  const r=cv.getBoundingClientRect();
+  const sx=cv.width/r.width, sy=cv.height/r.height;
+  // offsetX/Y are CSS pixels inside the canvas padding box — best when the event actually targeted the canvas
+  if(e.target===cv && typeof e.offsetX==='number' && e.offsetX>=0 && e.offsetY>=0 && e.offsetX<=r.width+1 && e.offsetY<=r.height+1
+     && !(e.touches&&e.touches.length) && !(e.changedTouches&&e.changedTouches.length)){
+    const out=[e.offsetX*sx,e.offsetY*sy];
+    S.lastEv={via:'offset',offsetX:e.offsetX,offsetY:e.offsetY,type:e.type,out};
+    return out;
+  }
+  const src=(e.touches&&e.touches[0])||(e.changedTouches&&e.changedTouches[0])||e;
+  const out=[(src.clientX-r.left)*sx,(src.clientY-r.top)*sy];
+  S.lastEv={via:'client',clientX:src.clientX,clientY:src.clientY,type:e.type,rect:{l:r.left,t:r.top,w:r.width,h:r.height},out};
+  return out;
+}
+function sampleSize(){return Math.max(4, Math.min(8, Math.round(Math.min(cv.width,cv.height)*0.018)))} // ~9x9 to 17x17, forgiving
+function sampleAt(x,y){
+  const rad=sampleSize();
+  const x0=Math.max(0,Math.round(x)-rad), y0=Math.max(0,Math.round(y)-rad);
+  const w=Math.min(cv.width-x0, rad*2+1), h=Math.min(cv.height-y0, rad*2+1);
+  if(w<1||h<1)return {rgb:[0,0,0],name:'black',rad,x:x0+w/2,y:y0+h/2};
+  const d=cx.getImageData(x0,y0,w,h).data;
+  const list=S.slot==='hair'?HAIR:S.slot==='eyes'?EYES:DRESS;
+  const votes={};
+  let cx0=Math.round(x)-x0, cy0=Math.round(y)-y0;
+  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
+    const i=(yy*w+xx)*4;if(d[i+3]<80)continue;
+    const rgb=[d[i],d[i+1],d[i+2]];
+    const sat=Math.max(rgb[0],rgb[1],rgb[2])-Math.min(rgb[0],rgb[1],rgb[2]);
+    const dd=Math.hypot(xx-cx0,yy-cy0);
+    const wt=(1/(1+dd*0.45)) * (0.55+sat/200);
+    const n=near(rgb,list);
+    if(!votes[n])votes[n]={w:0,R:0,G:0,B:0,c:0};
+    votes[n].w+=wt;votes[n].R+=rgb[0]*wt;votes[n].G+=rgb[1]*wt;votes[n].B+=rgb[2]*wt;votes[n].c++;
+  }
+  let name=null,bw=-1;
+  for(const n of Object.keys(votes)){if(votes[n].w>bw){bw=votes[n].w;name=n}}
+  if(!name)return {rgb:[0,0,0],name:'black',rad,x,y};
+  const v=votes[name];
+  const rgb=[v.R/v.w,v.G/v.w,v.B/v.w];
+  if(S.slot!=='hair'&&S.slot!=='eyes'&&name==='white')name='cream';
+  return {rgb,name,rad,x,y,votes:Object.fromEntries(Object.entries(votes).map(([k,o])=>[k,+o.w.toFixed(2)]))};
+}
+
+function showLoupe(x,y,samp){
+  const r=cv.getBoundingClientRect(), stage=$('stage').getBoundingClientRect();
+  const cssX=(x/cv.width)*r.width+(r.left-stage.left);
+  const cssY=(y/cv.height)*r.height+(r.top-stage.top);
+  const zoom=5, sz=116, src=sz/zoom;
+  lcx.imageSmoothingEnabled=false;
+  lcx.fillStyle='#222';lcx.fillRect(0,0,sz,sz);
+  lcx.drawImage(cv, x-src/2, y-src/2, src, src, 0, 0, sz, sz);
+  lcx.strokeStyle='rgba(255,255,255,.85)';lcx.lineWidth=2;
+  const rad=samp.rad*zoom;
+  lcx.beginPath();lcx.rect(sz/2-rad,sz/2-rad,rad*2,rad*2);lcx.stroke();
+  lcx.beginPath();lcx.moveTo(sz/2-8,sz/2);lcx.lineTo(sz/2+8,sz/2);lcx.moveTo(sz/2,sz/2-8);lcx.lineTo(sz/2,sz/2+8);lcx.stroke();
+  $('loupeSw').style.background=hex(samp.name);
+  $('loupeTx').textContent=samp.name;
+  const el=$('loupe');
+  el.style.display='block';
+  let lx=cssX-58, ly=cssY-150;
+  if(ly<0)ly=cssY+28;
+  if(lx<0)lx=0;
+  if(lx+116>stage.width)lx=Math.max(0,stage.width-116);
+  el.style.left=lx+'px';el.style.top=ly+'px';
+}
+function hideLoupe(){$('loupe').style.display='none'}
+
+function placeMark(slot,x,y,name){
+  S.marks[slot]={x,y,name};
+  renderMarks();
+}
+function renderMarks(){
+  const box=$('marks');box.innerHTML='';
+  for(const [slot,m] of Object.entries(S.marks)){
+    const d=document.createElement('div');
+    d.className='mark';
+    d.style.left=(m.x/cv.width*100)+'%';
+    d.style.top=(m.y/cv.height*100)+'%';
+    d.style.background=hex(m.name);
+    d.innerHTML='<b>'+(slotLabel[slot]||slot)+'</b>';
+    box.appendChild(d);
+  }
+}
+
+function applySample(samp){
+  const slot=S.slot, name=samp.name;
+  if(slot==='hair'){$('hair').value=name;S.lockHair=true;$('lockHair').checked=true}
+  else if(slot==='eyes')$('eyes').value=name;
+  else if(slot==='dress'){$('dress').value=name==='white'?'cream':name}
+  else if(slot==='trim')$('trim').value=name==='white'?'gold':name;
+  else if(slot==='gem')$('gem').value=name==='white'?'cream':name;
+  placeMark(slot,samp.x,samp.y,name);
+  setMsg('Set '+ (slotLabel[slot]||slot) +' to '+name+'. Pick another part or copy the prompt.');
+  build();
+}
+
+function onPtrDown(e){
+  if(!S.img)return;
+  S.ptr=true;S.press=true;
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  e.preventDefault();
+  const [x,y]=evXY(e);const samp=sampleAt(x,y);showLoupe(x,y,samp);
+}
+function onPtrMove(e){
+  if(!S.press)return;
+  e.preventDefault();
+  const [x,y]=evXY(e);const samp=sampleAt(x,y);showLoupe(x,y,samp);
+}
+function onPtrUp(e){
+  if(!S.press)return;
+  S.press=false;
+  e.preventDefault();
+  const [x,y]=evXY(e);const samp=sampleAt(x,y);hideLoupe();applySample(samp);
+  setTimeout(()=>{S.ptr=false},60);
+}
+cv.addEventListener('pointerdown',onPtrDown,{passive:false});
+cv.addEventListener('pointermove',onPtrMove,{passive:false});
+cv.addEventListener('pointerup',onPtrUp,{passive:false});
+cv.addEventListener('pointercancel',()=>{S.press=false;hideLoupe()});
+cv.addEventListener('touchstart',e=>{if(S.ptr)return;if(!S.img)return;S.press=true;e.preventDefault();const [x,y]=evXY(e);showLoupe(x,y,sampleAt(x,y))},{passive:false});
+cv.addEventListener('touchmove',e=>{if(S.ptr)return;if(!S.press)return;e.preventDefault();const [x,y]=evXY(e);showLoupe(x,y,sampleAt(x,y))},{passive:false});
+cv.addEventListener('touchend',e=>{if(S.ptr)return;if(!S.press)return;S.press=false;e.preventDefault();const [x,y]=evXY(e);hideLoupe();applySample(sampleAt(x,y))},{passive:false});
+cv.addEventListener('click',e=>{if(S.ptr)return;if(!S.img)return;const [x,y]=evXY(e);applySample(sampleAt(x,y))});
+
+function drawToView(im){
+  const maxW=900, maxH=900;
+  let W=im.width,H=im.height;
+  const sc=Math.min(1, maxW/W, maxH/H);
+  W=Math.max(1,Math.round(W*sc));H=Math.max(1,Math.round(H*sc));
+  cv.width=W;cv.height=H;
+  cx.clearRect(0,0,W,H);
+  cx.drawImage(im,0,0,W,H);
+  $('stage').style.display='block';
+}
+
+function floodBg(d,W,H){
+  const bg=new Uint8Array(W*H), vis=new Uint8Array(W*H);
+  const idx=(x,y)=>y*W+x;
+  function satAt(i){const o=i*4,mx=Math.max(d[o],d[o+1],d[o+2]),mn=Math.min(d[o],d[o+1],d[o+2]);return mx-mn}
+  function canSeed(i){
+    const o=i*4;if(d[o+3]<128)return true;
+    const s=satAt(i);
+    // flood backdrops: gray walls, paper, sky, grass, wood tables — not vivid costumes or glazes
+    if(s<48)return true;
+    // modest tan/wood
+    const r=d[o],g=d[o+1],b=d[o+2];
+    if(s<70&&r>g&&g>=b&&r-b<80&&r<230)return true;
+    return false;
+  }
+  const seeds=[];
+  for(let x=0;x<W;x++){seeds.push([x,0],[x,H-1])}
+  for(let y=0;y<H;y++){seeds.push([0,y],[W-1,y])}
+  const TH=26;
+  for(const [sx,sy] of seeds){
+    const si=idx(sx,sy);if(vis[si])continue;
+    if(!canSeed(si))continue;
+    const sr=d[si*4],sg=d[si*4+1],sb=d[si*4+2];
+    const stack=[[sx,sy]];
+    while(stack.length){
+      const [x,y]=stack.pop();
+      const i=idx(x,y);if(i<0||i>=W*H||vis[i])continue;vis[i]=1;
+      const o=i*4;
+      if(d[o+3]<128){bg[i]=1;continue}
+      if(Math.abs(d[o]-sr)>TH||Math.abs(d[o+1]-sg)>TH||Math.abs(d[o+2]-sb)>TH){vis[i]=0;continue}
+      // do not eat highly saturated object colors even if a seed reached them
+      if(satAt(i)>72&&satAt(si)<48){vis[i]=0;continue}
+      bg[i]=1;
+      if(x>0)stack.push([x-1,y]);if(x+1<W)stack.push([x+1,y]);
+      if(y>0)stack.push([x,y-1]);if(y+1<H)stack.push([x,y+1]);
+    }
+  }
+  return bg;
+}
+
+function analyze(im){
+  drawToView(im);
+  const W=160,H=Math.max(1,Math.round(160*im.height/im.width));
+  const t=document.createElement('canvas');t.width=W;t.height=H;
+  const tx=t.getContext('2d',{willReadFrequently:true});tx.drawImage(im,0,0,W,H);
+  const d=tx.getImageData(0,0,W,H).data;
+  const bg=floodBg(d,W,H);
+
+  const bins={};
+  let sub=0,minX=W,minY=H,maxX=0,maxY=0,skinW=0,paleW=0,chromaW=0;
+  let peachN=0,peachSX=0,peachSY=0,peachMinX=W,peachMaxX=0,peachMinY=H,peachMaxY=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,o=i*4;if(d[o+3]<128)continue;
+    if(bg[i])continue;
+    const rgb=[d[o],d[o+1],d[o+2]];
+    const n=near(rgb);
+    const mx=Math.max(rgb[0],rgb[1],rgb[2]), mn=Math.min(rgb[0],rgb[1],rgb[2]), sat=mx-mn;
+    const w=1+sat/40;
+    if(!bins[n])bins[n]={w:0,n:0,sy:0,sx:0,sat:0,top:0};
+    const b=bins[n];b.w+=w;b.n++;b.sy+=y;b.sx+=x;b.sat+=sat;
+    sub+=w;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+    if(n==='peach'){skinW+=w;peachN++;peachSX+=x;peachSY+=y;peachMinX=Math.min(peachMinX,x);peachMaxX=Math.max(peachMaxX,x);peachMinY=Math.min(peachMinY,y);peachMaxY=Math.max(peachMaxY,y)}
+    if(PALE.has(n))paleW+=w; else chromaW+=w;
+  }
+  // if flood ate almost everything, fall back to no-bg
+  if(sub<80){
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const i=y*W+x,o=i*4;if(d[o+3]<128)continue;
+      const rgb=[d[o],d[o+1],d[o+2]];const n=near(rgb);
+      const mx=Math.max(rgb[0],rgb[1],rgb[2]), mn=Math.min(rgb[0],rgb[1],rgb[2]), sat=mx-mn;
+      if(mn>225&&sat<22)continue;
+      const w=1+sat/40;
+      if(!bins[n])bins[n]={w:0,n:0,sy:0,sx:0,sat:0,top:0};
+      const b=bins[n];b.w+=w;b.n++;b.sy+=y;b.sx+=x;b.sat+=sat;
+      sub+=w;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+    }
+  }
+  const bh=Math.max(1,maxY-minY+1), by0=minY;
+  for(const n of Object.keys(bins)){
+    const b=bins[n];b.my=b.n?b.sy/b.n:0;b.mx=b.n?b.sx/b.n:0;b.as=b.n?b.sat/b.n:0;b.sh=b.w/(sub||1);
+  }
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,o=i*4;if(d[o+3]<128||bg[i])continue;
+    const rgb=[d[o],d[o+1],d[o+2]];const n=near(rgb);if(!bins[n])continue;
+    const rel=(y-by0)/bh;
+    if(rel<0.28)bins[n].top+=1+(Math.max(rgb[0],rgb[1],rgb[2])-Math.min(rgb[0],rgb[1],rgb[2]))/40;
+  }
+  const ranked=Object.entries(bins).sort((a,b)=>b[1].w-a[1].w);
+  S.top=ranked.map(e=>e[0]);
+  $('sw').innerHTML='Main colors found: '+(ranked.slice(0,6).map(([n,b])=>`<span class="sw"><i style="background:${hex(n)}"></i>${n}</span>`).join('')||'—');
+
+  // face-like peach blob: compact, not a wide table at the bottom
+  const peachCompact=peachN>20 && (peachMaxX-peachMinX+1)<W*0.7 && (peachMaxY-peachMinY+1)<H*0.55;
+  const peachY=peachN?peachSY/peachN:H;
+  const hasFace=peachCompact && peachY<by0+bh*0.7 && peachN/(W*H)>0.008;
+  const used=S.mode==='auto'?(hasFace?'character':'object'):S.mode;
+  S.used=used;
+
+  const headwear=[];
+  for(const [n,b] of ranked){
+    if(NAT[n]&&n!=='silver'&&n!=='gray')continue;
+    if(n==='peach'||PALE.has(n))continue;
+    const rel=(b.my-by0)/bh;
+    const topShare=b.top/(b.w||1);
+    if(rel<0.38&&topShare>0.45&&b.as>40)headwear.push(n);
+  }
+  S.headwear=headwear;S.debug={top:ranked.slice(0,8).map(([n,b])=>({n,sh:+b.sh.toFixed(3),as:+b.as.toFixed(1),my:+b.my.toFixed(1)})),hasFace,peachN,sub:+sub.toFixed(0),used};
+
+  const dressOk=n=>n&&n!=='white'&&n!=='peach'&&n!=='tan'&&n!=='blonde';
+  const chroma=ranked.filter(([n])=>dressOk(n)&&!PALE.has(n));
+  let dress=(chroma[0]||ranked.find(([n])=>dressOk(n))||['blue'])[0];
+  if(dress==='white')dress='cream';
+
+  const STRONG_HAIR={black:1.2,'dark brown':1.22,brown:1.28,'light brown':1.15,blonde:1.12,red:0.8,'dark red':0.68};
+  // gray/silver only if no strong natural hair is present
+  let hair;
+  if(used==='object'){
+    const opts=(COMP[dress]||['brown','black','blonde']).filter(h=>fam(h)!==fam(dress));
+    hair=opts[0]||'brown';
+  }else{
+    const minShare=0.01;
+    const strong=ranked.filter(([n,b])=>STRONG_HAIR[n]&&b.sh>=minShare).map(([n,b])=>{
+      const rel=(b.my-by0)/bh;
+      let pos=1;
+      if(rel>=0.08&&rel<=0.55)pos=1.3;
+      else if(rel>0.7)pos=0.5;
+      const hw=headwear.includes(n)?0.15:1;
+      return {n,score:b.sh*STRONG_HAIR[n]*pos*hw,b};
+    }).sort((a,b)=>b.score-a.score);
+    if(strong.length)hair=strong[0].n;
+    else {
+      const grayish=ranked.find(([n,b])=>(n==='gray'||n==='silver')&&b.sh>=0.04&&!headwear.includes(n));
+      const sec=ranked.find(([n,b])=>n!==dress&&!PALE.has(n)&&n!=='peach'&&n!=='tan'&&!headwear.includes(n)&&b.sh>0.02);
+      hair=grayish?grayish[0]:(sec?sec[0]:((COMP[dress]||['brown'])[0]));
+    }
+  }
+
+  const rest2=ranked.filter(([n])=>dressOk(n)&&n!==dress&&n!==hair&&n!=='peach'&&n!=='tan');
+  let second=(rest2.find(([n])=>!PALE.has(n))||rest2[0]||[null])[0];
+  let accent=null,accScore=-1;
+  for(const [n,b] of rest2){
+    if(PALE.has(n)||n===dress)continue;
+    const sc=b.as*(Math.log(b.w+1));
+    if(b.sh>0.008&&sc>accScore){accScore=sc;accent=n}
+  }
+  let trim,gem;
+  if(second&&PALE.has(second)){trim='gold';gem=dress}
+  else if(accent&&second&&accent!==second&&(bins[accent].as>bins[second].as+15)&&(bins[second].as<55)){
+    trim=accent;gem=accent;
+  }else if(accent&&(!second||accent===second||(bins[accent].as>40&&bins[accent].sh>0.01))){
+    trim=accent;gem=used==='object'?dress:accent;
+  }else if(second){trim=second;gem=used==='object'?dress:second}
+  else {trim='gold';gem=dress}
+  if(trim==='white')trim='gold';
+  if(gem==='white')gem=dress==='white'?'blue':dress;
+
+  const skirtCand=chroma.find(([n,b])=>n!==dress&&n!==trim&&!PALE.has(n)&&b.sh>0.08);
+  if(skirtCand&&!$('twotone').checked)$('skirt').value=skirtCand[0];
+
+  // eyes: do not copy a huge outfit / cap color
+  let eyes='brown';
+  const eyeLike=['blue','green','pink','teal','light blue'];
+  if(used==='object'){
+    eyes=eyeLike.includes(dress)?(dress==='navy'||dress==='dark blue'?'blue':dress):'brown';
+    if(dress==='red'||dress==='orange'||dress==='purple'||dress==='dark purple'||dress==='lavender')eyes='brown';
+  }else{
+    eyes='brown';
+  }
+
+  let sugg='',scene='castle hall';
+  const paleShare=paleW/(sub||1);
+  if(used==='object'){
+    const main=dress;
+    if(paleShare>0.12&&chromaW>0){
+      sugg=main+' floral pattern, porcelain pattern, '+main+' floral brooch';
+      scene='castle hall, porcelain vases';
+      // pale + pattern: don't use a muddy blend color as trim
+      if(trim==='lavender'||trim==='light gray'||trim==='gray'||PALE.has(trim)||trim===main){
+        trim=(bins.gold||bins.yellow)?'gold':((bins.silver||bins['light gray'])?'silver':'gold');
+      }
+      gem=main;
+    }else{
+      sugg=main+' porcelain, '+main+' brooch';
+      scene='castle hall';
+    }
+  }
+
+  if(!S.lockHair)$('hair').value=HAIR.includes(hair)?hair:'brown';
+  $('dress').value=DRESS.includes(dress)?dress:'blue';
+  $('trim').value=DRESS.includes(trim)?trim:'gold';
+  $('gem').value=DRESS.includes(gem)?gem:$('dress').value;
+  if(EYES.includes(eyes))$('eyes').value=eyes;
+  $('sugg').value=sugg;
+  $('scene').value=scene;
+  if(!$('tiara').value)$('tiara').value='gold';
+  setMsg((used==='object'?'Object':'Character')+' mode: dress is '+$('dress').value+(S.lockHair?' (hair locked at '+$('hair').value+')':', hair is '+$('hair').value)+'. Tap the picture to fix any color.');
+  build();
+  return getState();
+}
+
+
+const LEGW=/\b(legs?|feet|foot|barefoot|thighs?|knees?|toes?|laps?|shins?|ankles?|calf|calves|shoes?|slippers?|boots?|sandals?|socks?|stockings?|heels?|skates?|sneakers?|footwear)\b/i;
+const BAD=/\b(tears?|sweatdrop|star pupils?|peplum|panniers?|coral)\b/i;
+// corset is allowed in the negative only (required guard), never in the prompt
+const FRANCH=/\b(mario|luigi|waluigi|wario|peach|daisy|rosalina|bowser|koopa|zelda|link|samus|pikachu|pokemon|pokémon|sonic|disney|nintendo)\b/ig;
+
+function cleanPart(s,allowCorset){
+  return String(s||'').split(',').map(t=>t.trim()).filter(t=>{
+    if(!t)return false;
+    if(LEGW.test(t))return false;
+    if(BAD.test(t))return false;
+    if(!allowCorset&&/\bcorsets?\b/i.test(t))return false;
+    if(FRANCH.test(t))return false;
+    FRANCH.lastIndex=0;
+    return true;
+  }).join(', ');
+}
+
+function build(){
+  const h=$('hair').value||'brown';
+  const st=$('style').value||'straight hair with bangs';
+  const h2=$('hair2').value;
+  const hair=h2?`${h} and ${h2} gradient hair, ${st}, ${h} hair`:`${h} ${st}, ${h} hair`;
+  const ev=$('eyes').value||'brown';
+  let dr=$('dress').value||'blue';if(dr==='white')dr='cream';
+  const tr=$('trim').value||'gold';
+  const gm=$('gem').value||dr;
+  const ti=$('tiara').value||'gold';
+  const two=$('twotone').checked;
+  const sk=$('skirt').value;
+  const pend=($('pend').value||'').trim();
+  const sugg=cleanPart($('sugg').value||'');
+  const ex=cleanPart($('extra').value||'');
+  let scene=cleanPart($('scene').value||'castle hall')||'castle hall';
+  if(!/\bsky\b/i.test(scene)&&/\bclouds?\b/i.test(scene)&&!/blue sky/.test(scene)){
+    // standing sky rule if someone types clouds: leave as-is unless we add sky; default is castle hall
+  }
+
+  let dressBits;
+  if(two&&sk&&sk!==dr){
+    dressBits=`${dr} off-shoulder dress, ${dr} bodice, ${sk} skirt, (two-tone dress:1.2), multicolored dress, ${tr} trim`;
+  }else{
+    dressBits=`${dr} off-shoulder dress, ${dr} dress, ${tr} trim`;
+  }
+  const pendBit=pend?`${gm} gem, ${gm} earrings, ${gm} ${pend} pendant`:`${gm} gem, ${gm} earrings, ${gm} pendant`;
+  const parts=['1girl, solo, close-up, three-quarter view, standing at an angle', hair, ev+' eyes', dressBits,
+    'short puffy sleeves, bare shoulders, long dress, ballgown, no neck collar, white gloves',
+    `${ti} tiara, ${pendBit}`];
+  if(sugg)parts.push(sugg);
+  if(ex)parts.push(ex);
+  parts.push('worried, pleading expression, blush, own hands together, hands clasped, praying hands, hands near chest, looking at viewer', scene+', big breasts, ultrabody');
+  let p=parts.filter(Boolean).join(', ');
+  p=cleanPart(p,false);
+
+  const negStart='tears, star pupils, sweatdrop, peplum, panniers, corset, animal ears, tail, cape, capelet, cloak, white dress';
+  const extraNeg=[];
+  if(two&&sk&&sk!==dr)extraNeg.push('single color dress');
+  // wrong-hair guards from big colors
+  const big=[...S.top];
+  const seen=new Set([h,fam(h)]);
+  if(h2)seen.add(h2);
+  for(const n of big){
+    if(!n||PALE.has(n)||SKIN.has(n))continue;
+    if(n===h||fam(n)===fam(h))continue;
+    const tag=n+' hair';
+    if(!seen.has(tag)){extraNeg.push(tag);seen.add(tag)}
+    if(extraNeg.filter(x=>x.endsWith(' hair')).length>=4)break;
+  }
+  // also guard the dress color as hair when it differs
+  if(dr&&dr!==h&&fam(dr)!==fam(h)&&!extraNeg.includes(dr+' hair'))extraNeg.unshift(dr+' hair');
+  let n=[negStart,...extraNeg].join(', ');
+  n=n.split(', ').filter((t,i,a)=>t&&a.indexOf(t)===i&&(LEGW.test(t)?false:true)&&(!BAD.test(t)||/^(tears|star pupils|sweatdrop|peplum|panniers)$/i.test(t))).join(', ');
+  // keep required leading terms even though some are "bad" words — they belong in the negative
+  n=negStart+(extraNeg.length?', '+extraNeg.filter(t=>!negStart.includes(t)&&!LEGW.test(t)).join(', '):'');
+
+  $('out').value=p;
+  $('neg').value=n;
+  return {prompt:p,neg:n};
+}
+
+function getState(){
+  return {
+    mode:S.mode,used:S.used,lockHair:S.lockHair,slot:S.slot,
+    hair:$('hair').value,eyes:$('eyes').value,dress:$('dress').value,
+    trim:$('trim').value,gem:$('gem').value,skirt:$('skirt').value,
+    tiara:$('tiara').value,twotone:$('twotone').checked,
+    sugg:$('sugg').value,pend:$('pend').value,extra:$('extra').value,scene:$('scene').value,
+    top:S.top.slice(),headwear:S.headwear.slice(),debug:S.debug,marks:JSON.parse(JSON.stringify(S.marks)),
+    prompt:$('out').value,neg:$('neg').value,
+    canvas:{w:cv.width,h:cv.height,cssW:cv.getBoundingClientRect().width,cssH:cv.getBoundingClientRect().height}
+  };
+}
+
+function pickAt(x,y){const samp=sampleAt(x,y);applySample(samp);return {...samp,slot:S.slot,state:getState()}}
+function setMode(m){const b=document.querySelector('.modes button[data-mode="'+m+'"]');if(b)b.click();return S.used}
+function setSlot(s){const b=document.querySelector('.sl[data-s="'+s+'"]');if(b)b.click();return S.slot}
+function setLockHair(v){S.lockHair=!!v;$('lockHair').checked=S.lockHair;return S.lockHair}
+function loadDataURL(url){
+  return new Promise((res,rej)=>{
+    const im=new Image();
+    im.onload=()=>{S.img=im;$('drop').classList.add('has');analyze(im);res(getState())};
+    im.onerror=()=>rej(new Error('image load failed'));
+    im.src=url;
+  });
+}
+
+document.querySelectorAll('select,input').forEach(e=>{
+  if(e.id==='file'||e.id==='lockHair')return;
+  e.addEventListener('input',()=>{
+    if(e.id==='hair'){S.lockHair=true;$('lockHair').checked=true}
+    if(e.id==='twotone')$('skirtRow').style.display=$('twotone').checked?'grid':'none';
+    build();
+  });
+});
+
+function cp(id){
+  const t=$(id).value;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>setMsg('Copied!'),()=>fallbackCp(t));
+  }else fallbackCp(t);
+}
+function fallbackCp(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');setMsg('Copied!')}catch(_){setMsg('Copy failed — select the text instead.')}a.remove()}
+
+build();
+
+window.__ITP={C,near,fam,analyze,build,getState,pickAt,setMode,setSlot,setLockHair,loadDataURL,sampleAt,S,HAIR,EYES,DRESS,cleanPart};
+})();
+</script>
+</body>
+</html>
